@@ -1,5 +1,6 @@
-import { PassThrough } from "node:stream";
-import * as PImage from "pureimage";
+import { View, parse } from "vega";
+import { compile } from "vega-lite";
+import sharp from "sharp";
 
 export const RANGOS_NOTAS = [
   { etiqueta: "0–1,99", desde: 0, hasta: 2 },
@@ -8,6 +9,8 @@ export const RANGOS_NOTAS = [
   { etiqueta: "6–7,99", desde: 6, hasta: 8 },
   { etiqueta: "8–10", desde: 8, hasta: 10 },
 ] as const;
+
+const COLORES_RANGO = ["#c35b50", "#d9874e", "#d0ab45", "#4c9b79", "#3979a8"];
 
 export function distribuirNotas(notas: readonly number[]) {
   return RANGOS_NOTAS.map(({ etiqueta, desde, hasta }, indice) => ({
@@ -21,48 +24,71 @@ export function distribuirNotas(notas: readonly number[]) {
 
 export async function generarGraficoNotasPNG(notas: readonly number[]) {
   const distribucion = distribuirNotas(notas);
-  const canvas = PImage.make(900, 500);
-  const contexto = canvas.getContext("2d");
-  const izquierda = 70;
-  const derecha = 850;
-  const arriba = 35;
-  const abajo = 425;
-  const alturaUtil = abajo - arriba;
-  const maximo = Math.max(1, ...distribucion.map(({ cantidad }) => cantidad));
+  const rangos = RANGOS_NOTAS.map(({ etiqueta }) => etiqueta);
+  const valores = distribucion.map(({ etiqueta, cantidad }) => ({ rango: etiqueta, cantidad }));
+  const total = notas.filter((nota) => Number.isFinite(nota) && nota >= 0 && nota <= 10).length;
+  const especificacion = {
+    $schema: "https://vega.github.io/schema/vega-lite/v6.json",
+    width: 760,
+    height: 380,
+    padding: { left: 12, right: 12, top: 12, bottom: 8 },
+    title: {
+      text: "Distribución de calificaciones",
+      subtitle: `${total} ${total === 1 ? "entrega corregida" : "entregas corregidas"} · escala de 0 a 10`,
+      anchor: "start",
+      color: "#18324f",
+      font: "sans-serif",
+      fontSize: 21,
+      subtitleColor: "#63758a",
+      subtitleFont: "sans-serif",
+      subtitleFontSize: 12,
+      offset: 14,
+    },
+    data: { values: valores },
+    layer: [
+      { mark: { type: "bar", cornerRadiusTopLeft: 6, cornerRadiusTopRight: 6, tooltip: true } },
+      {
+        mark: { type: "text", dy: -9, font: "sans-serif", fontSize: 14, fontWeight: "bold", color: "#283c50" },
+        encoding: { text: { field: "cantidad", type: "quantitative", format: "d" } },
+      },
+    ],
+    encoding: {
+      x: {
+        field: "rango",
+        type: "nominal",
+        sort: rangos,
+        axis: { title: "Rango de nota", labelAngle: 0, labelPadding: 8, titlePadding: 15, labelFontSize: 12 },
+      },
+      y: {
+        field: "cantidad",
+        type: "quantitative",
+        scale: { domainMin: 0, nice: true },
+        axis: { title: "Cantidad de notas", format: "d", tickMinStep: 1, grid: true, titlePadding: 13, labelFontSize: 11 },
+      },
+      color: {
+        field: "rango",
+        type: "nominal",
+        sort: rangos,
+        scale: { domain: rangos, range: COLORES_RANGO },
+        legend: { title: "Rango de nota", orient: "bottom", direction: "horizontal", columns: 5, labelLimit: 110, symbolType: "square", symbolSize: 100, titleFontSize: 12, labelFontSize: 11 },
+      },
+    },
+    config: {
+      background: "#ffffff",
+      font: "sans-serif",
+      view: { stroke: null },
+      axis: { domainColor: "#9aa9b8", tickColor: "#9aa9b8", labelColor: "#536578", titleColor: "#34495e", gridColor: "#e7edf3", gridOpacity: 1 },
+      legend: { labelColor: "#536578", titleColor: "#34495e", padding: 6, columnPadding: 14, rowPadding: 8 },
+    },
+  };
 
-  contexto.fillStyle = "#ffffff";
-  contexto.fillRect(0, 0, 900, 500);
-
-  for (let linea = 0; linea <= 4; linea += 1) {
-    const y = arriba + (alturaUtil * linea) / 4;
-    contexto.strokeStyle = "#d9e1ea";
-    contexto.lineWidth = 1;
-    contexto.beginPath();
-    contexto.moveTo(izquierda, y);
-    contexto.lineTo(derecha, y);
-    contexto.stroke();
+  const { spec } = compile(especificacion as never);
+  const view = new View(parse(spec), { renderer: "none" });
+  try {
+    await view.runAsync();
+    const svg = await view.toSVG();
+    return sharp(Buffer.from(svg)).png().toBuffer();
+  } finally {
+    view.finalize();
   }
-
-  contexto.strokeStyle = "#526173";
-  contexto.lineWidth = 2;
-  contexto.beginPath();
-  contexto.moveTo(izquierda, arriba);
-  contexto.lineTo(izquierda, abajo);
-  contexto.lineTo(derecha, abajo);
-  contexto.stroke();
-
-  const anchoBarra = 92;
-  const espacio = (derecha - izquierda - anchoBarra * distribucion.length) / (distribucion.length * 2);
-  distribucion.forEach(({ cantidad }, indice) => {
-    const x = izquierda + espacio + indice * (anchoBarra + espacio * 2);
-    const altura = (cantidad / maximo) * (alturaUtil - 12);
-    contexto.fillStyle = ["#dc6b5f", "#e8a14b", "#e4c84a", "#65a987", "#3979a8"][indice];
-    contexto.fillRect(x, abajo - altura, anchoBarra, altura);
-  });
-
-  const stream = new PassThrough();
-  const bloques: Buffer[] = [];
-  stream.on("data", (bloque: Buffer) => bloques.push(Buffer.from(bloque)));
-  await PImage.encodePNGToStream(canvas, stream);
-  return Buffer.concat(bloques);
 }
