@@ -32,6 +32,7 @@ Esta especificación desarrolla H7, H13, H14 y RF-43–RF-53 de `docs/spec.md`.
 - Si el curso no tiene actividades visibles, el porcentaje se muestra como no disponible.
 - El archivo se descarga como libro Excel `.xlsx` con una hoja filtrable.
 - El libro incluye una hoja de resumen con un gráfico de columnas que distribuye las notas resueltas en cinco rangos: 0–1,99; 2–3,99; 4–5,99; 6–7,99 y 8–10.
+- El gráfico debe identificar el rango de nota en el eje horizontal, la cantidad de notas en el eje vertical, mostrar marcas numéricas, una leyenda de rangos y el valor sobre cada columna.
 - El gráfico considera las entregas resueltas con nota, tanto automática como manual; la hoja de detalle conserva las notas individuales y los estados.
 
 ## Casos límite

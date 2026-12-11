@@ -207,7 +207,7 @@ export async function generarReporteCursoXLSX(cursoId: string) {
   });
   resumen.addImage(idGrafico, {
     tl: { col: 0, row: 12 },
-    ext: { width: 720, height: 400 },
+    ext: { width: 760, height: 500 },
   });
 
   const hoja = libro.addWorksheet("Reporte del curso", {

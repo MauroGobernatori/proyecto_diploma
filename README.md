@@ -64,7 +64,7 @@ Los requisitos, criterios de aceptación, casos de uso, iteraciones, hitos, supu
 - **Prisma 6** y **PostgreSQL** para persistencia.
 - **Zod** para validación de datos.
 - **ExcelJS** para generar libros `.xlsx` con reportes de curso.
-- **PureImage** para generar el gráfico PNG de distribución de notas incluido en el libro Excel.
+- **Vega-Lite y Vega** para generar gráficos con ejes y leyendas, y **Sharp** para incrustarlos como PNG en Excel.
 - **Auth.js** para sesiones e inicio de sesión con credenciales de la base propia.
 - **Argon2id** para proteger las contraseñas almacenadas.
 - **Tailwind CSS 4** para estilos.
